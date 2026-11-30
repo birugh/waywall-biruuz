@@ -8,7 +8,7 @@
   "biomeBlendRadius": 2.0,
   "graphicsMode": 1,
   "renderDistance": 8.0,
-  "ao": 0,
+  "ao": 1,
   "maxFps": 120.0,
   "enableVsync": false,
   "bobView": false,
