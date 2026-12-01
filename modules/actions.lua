@@ -13,6 +13,7 @@ return function(cfg, deps)
 
         [cfg.thin.key] = resolutions.resize_helper(cfg.thin, resolutions.resolutions.thin, cfg.thin.ingame_only),
         [cfg.wide.key] = resolutions.resize_helper(cfg.wide, resolutions.resolutions.wide, cfg.wide.ingame_only),
+        [cfg.eye_zoom.key] = resolutions.resize_helper(cfg.eye_zoom, resolutions.resolutions.eye_zoom, cfg.eye_zoom.ingame_only),
         [cfg.tall.key] = resolutions.resize_helper(cfg.tall, resolutions.resolutions.tall, cfg.tall.ingame_only),
 
         [cfg.toggle_fullscreen_key] = resolutions.chat_mode_helper(waywall.toggle_fullscreen),
@@ -96,6 +97,7 @@ return function(cfg, deps)
                 "KEYBINDS:\n" ..
                 "Thin = " .. cfg.thin.key .. "\n" ..
                 "Wide = " .. cfg.wide.key .. "\n" ..
+                "Eye Zoom = " .. cfg.eye_zoom.key .. "\n" ..
                 "Tall = " .. cfg.tall.key .. "\n" ..
                 "Toggle Ninbot = " .. cfg.toggle_ninbot_key .. "\n" ..
                 "Launch paceman = " .. cfg.launch_paceman_key .. "\n" ..

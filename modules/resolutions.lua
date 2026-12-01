@@ -11,9 +11,15 @@ return function(cfg, deps)
             tools.set_sens(cfg.sens_change.normal)
         end
     end
-    local tall_enable = function()
+    local eye_zoom_enable = function()
         if cfg.sens_change.enabled and not state.thin_active then
-            tools.set_sens(cfg.sens_change.tall)
+            tools.set_sens(cfg.sens_change.eye_zoom)
+        end
+        state.thin_active = false
+    end
+    local tall_enable = function()
+        if cfg.sens_change.enabled then
+            tools.set_sens(cfg.sens_change.normal)
         end
         state.thin_active = false
     end
@@ -55,6 +61,7 @@ return function(cfg, deps)
 
     local resolutions = {
         thin = make_res(cfg.thin_res[1], cfg.thin_res[2], thin_enable, res_disable),
+        eye_zoom = make_res(cfg.eye_zoom_res[1], cfg.eye_zoom_res[2], eye_zoom_enable, res_disable),
         tall = make_res(cfg.tall_res[1], cfg.tall_res[2], tall_enable, res_disable),
         wide = make_res(cfg.wide_res[1], cfg.wide_res[2], wide_enable, res_disable),
     }

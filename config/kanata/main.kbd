@@ -46,7 +46,7 @@
   _ _ _ _ _
   f3 f5 f6 @maccel-f7 n esc p
   _ _ _ _ _ f8 f9
-  _ _ _ @maccel-reset @maccel-force-normal
+  _ _ _ f10 @maccel-force-normal
   _
   _
   _

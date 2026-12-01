@@ -5,7 +5,8 @@ return {
     -- ==== ALTERNATIVE RESOLUTIONS ====
     thin_res = { 340, 1080 },
     wide_res = { 1920, 300 },
-    tall_res = { 384, 16384 },
+    eye_zoom_res = { 384, 16384 },
+    tall_res = { 384, 16382 },
 
     bg_col = "#010101",
     toggle_bg_picture = true,
