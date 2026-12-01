@@ -82,7 +82,34 @@ return function(cfg, remaps)
     deps.tools = require("modules.tools")(cfg, deps)
     deps.mirrors = require("modules.mirrors")(cfg, deps)
     deps.resolutions = require("modules.resolutions")(cfg, deps)
+
+    deps.reload_mirrors = function()
+        if deps.mirrors and type(deps.mirrors.cleanup) == "function" then
+            deps.mirrors.cleanup()
+        end
+
+        package.loaded["config.mirrors"] = nil
+        package.loaded["modules.mirrors"] = nil
+
+        local ok_cfg, new_mirrors_cfg = pcall(require, "config.mirrors")
+        if ok_cfg and type(new_mirrors_cfg) == "table" then
+            for k, v in pairs(new_mirrors_cfg) do
+                cfg[k] = v
+            end
+        end
+
+        local ok_mod, mod_fn = pcall(require, "modules.mirrors")
+        if ok_mod and type(mod_fn) == "function" then
+            deps.mirrors = mod_fn(cfg, deps)
+        end
+    end
+
     config = require("modules.actions")(cfg, deps)
+    config.actions = config.actions or {}
+    local reload_key = cfg.reload_mirrors_key or "Ctrl-Shift-R"
+    if not config.actions[reload_key] then
+        config.actions[reload_key] = deps.reload_mirrors
+    end
 
     -- ==== AUTOSTART & EVENTS ====
     waywall.listen("load", function()

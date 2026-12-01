@@ -3,8 +3,31 @@ return function(cfg, deps)
     local helpers = deps.helpers
     local tools = deps.tools
     local paths = deps.paths
+    local cancels = {}
 
-    -- ==== MIRRORS ====
+    local function add_mirror(opts, w, h)
+        local cancel = helpers.res_mirror(opts, w, h)
+        if type(cancel) == "function" then
+            table.insert(cancels, cancel)
+        end
+        return cancel
+    end
+
+    local function add_image(path, opts, w, h)
+        local cancel = helpers.res_image(path, opts, w, h)
+        if type(cancel) == "function" then
+            table.insert(cancels, cancel)
+        end
+        return cancel
+    end
+
+    local function cleanup()
+        for i = #cancels, 1, -1 do
+            cancels[i]()
+            cancels[i] = nil
+        end
+    end
+
     -- colors
     if cfg.use_shaders then
         local shader_colors = {
@@ -32,225 +55,74 @@ return function(cfg, deps)
             },
         }
     end
-    local pie_colors = {
-        { input = "#EC6E4E", output = cfg.pie_chart_1 },
-        { input = "#46CE66", output = cfg.pie_chart_2 },
-        { input = "#CC6C46", output = cfg.pie_chart_2 },
-        { input = "#464C46", output = cfg.pie_chart_2 },
-        { input = "#E446C4", output = cfg.pie_chart_3 }
+
+    -- ==== CUSTOM MIRRORS ====
+    local res_aliases = {
+        thin = cfg.thin_res,
+        tall = cfg.tall_res,
+        eye_zoom = cfg.eye_zoom_res,
+        wide = cfg.wide_res,
     }
-    local percentage_colors = {
-        { input = "#E96D4D", output = cfg.percentages_match_text and cfg.text_col or cfg.pie_chart_1 },
-        { input = "#45CB65", output = cfg.percentages_match_text and cfg.text_col or cfg.pie_chart_2 },
-    }
-
-    if cfg.e_count.enabled then
-        local function e_mirror(ec, res)
-            helpers.res_mirror(
-                {
-                    src = ec.show_c
-                        and { x = 1, y = 28, w = 49, h = 18 }
-                        or { x = 13, y = 37, w = 37, h = 9 },
-                    dst = ec.show_c
-                        and { x = ec.x, y = ec.y, w = 49 * ec.size, h = 18 * ec.size }
-                        or { x = ec.x, y = ec.y, w = 37 * ec.size, h = 9 * ec.size },
-                    depth = 2,
-                    color_key = (ec.colorkey and not cfg.use_shaders) and {
-                        input = "#DDDDDD",
-                        output = cfg.text_col,
-                    } or nil,
-                    shader = (ec.colorkey and cfg.use_shaders) and "text" or nil,
-                },
-                res[1], res[2]
-            )
+    local function resolve_res_list(res_cfg)
+        if not res_cfg then
+            return { cfg.resolution }
         end
-        e_mirror({ show_c = cfg.e_count.show_c, colorkey = cfg.e_count.colorkey,
-                   x = cfg.e_count.thin.x, y = cfg.e_count.thin.y, size = cfg.e_count.thin.size },
-                 cfg.thin_res)
-        e_mirror({ show_c = cfg.e_count.show_c, colorkey = cfg.e_count.colorkey,
-                   x = cfg.e_count.tall.x, y = cfg.e_count.tall.y, size = cfg.e_count.tall.size },
-                 cfg.tall_res)
-    end
-
-    -- thin mirrors
-    if cfg.thin_pie.enabled then
-        if cfg.thin_pie.colorkey then
-            if cfg.use_shaders then
-                helpers.res_mirror(
-                    {
-                        src = { x = cfg.thin_res[1] - 340, y = cfg.thin_res[2] - 406, w = 340, h = 178 },
-                        dst = { x = cfg.thin_pie.x, y = cfg.thin_pie.y, w = 420 * cfg.thin_pie.size / 4, h = 423 * cfg.thin_pie.size / 4 },
-                        depth = 2,
-                        shader = "pie_chart",
-                    },
-                    cfg.thin_res[1], cfg.thin_res[2]
-                )
-            else
-                for _, ck in ipairs(pie_colors) do
-                    helpers.res_mirror(
-                        {
-                            src = { x = cfg.thin_res[1] - 340, y = cfg.thin_res[2] - 406, w = 340, h = 178 },
-                            dst = { x = cfg.thin_pie.x, y = cfg.thin_pie.y, w = 420 * cfg.thin_pie.size / 4, h = 423 * cfg.thin_pie.size / 4 },
-                            depth = 2,
-                            color_key = ck,
-                        },
-                        cfg.thin_res[1], cfg.thin_res[2]
-                    )
-                end
+        if type(res_cfg) == "string" then
+            return { res_aliases[res_cfg] or cfg.resolution }
+        end
+        if type(res_cfg) == "table" and type(res_cfg[1]) == "number" then
+            return { res_cfg }
+        end
+        local list = {}
+        for _, r in ipairs(res_cfg) do
+            if type(r) == "string" and res_aliases[r] then
+                table.insert(list, res_aliases[r])
+            elseif type(r) == "table" and type(r[1]) == "number" then
+                table.insert(list, r)
             end
-        else
-            helpers.res_mirror(
-                {
-                    src = { x = cfg.thin_res[1] - 340, y = cfg.thin_res[2] - 406, w = 340, h = 221 },
-                    dst = { x = cfg.thin_pie.x, y = cfg.thin_pie.y, w = 420 * cfg.thin_pie.size / 4, h = 273 * cfg.thin_pie.size / 4 },
-                    depth = 2,
-                },
-                cfg.thin_res[1], cfg.thin_res[2]
-            )
         end
+        return list
     end
 
-    if cfg.thin_percent.enabled then
-        if cfg.thin_percent.colorkey then
-            if cfg.use_shaders then
-                helpers.res_mirror(
+    for _, m in pairs(cfg.custom or {}) do
+        if type(m) == "table" and m.enabled ~= false and m.src and m.dst then
+            for _, target_res in ipairs(resolve_res_list(m.res)) do
+                add_mirror(
                     {
-                        src = { x = cfg.thin_res[1] - 93, y = cfg.thin_res[2] - 221, w = 33, h = 25 },
-                        dst = { x = cfg.thin_percent.x, y = cfg.thin_percent.y, w = 33 * cfg.thin_percent.size, h = 25 * cfg.thin_percent.size },
-                        depth = 3,
-                        shader = cfg.percentages_match_text and "text" or "percentages",
+                        src = m.src,
+                        dst = m.dst,
+                        depth = m.depth or 2,
+                        color_key = m.color_key,
+                        shader = m.shader,
                     },
-                    cfg.thin_res[1], cfg.thin_res[2]
+                    target_res[1], target_res[2]
                 )
-            else
-                for _, ck in ipairs(percentage_colors) do
-                    helpers.res_mirror(
-                        {
-                            src = { x = cfg.thin_res[1] - 93, y = cfg.thin_res[2] - 221, w = 33, h = 25 },
-                            dst = { x = cfg.thin_percent.x, y = cfg.thin_percent.y, w = 33 * cfg.thin_percent.size, h = 25 * cfg.thin_percent.size },
-                            depth = 3,
-                            color_key = ck,
-                        },
-                        cfg.thin_res[1], cfg.thin_res[2]
-                    )
-                end
             end
-        else
-            helpers.res_mirror(
-                {
-                    src = { x = cfg.thin_res[1] - 93, y = cfg.thin_res[2] - 221, w = 33, h = 25 },
-                    dst = { x = cfg.thin_percent.x, y = cfg.thin_percent.y, w = 33 * cfg.thin_percent.size, h = 25 * cfg.thin_percent.size },
-                    depth = 3,
-                },
-                cfg.thin_res[1], cfg.thin_res[2]
-            )
         end
     end
-
-    -- tall mirrors
-    if cfg.tall_pie.enabled then
-        if cfg.tall_pie.colorkey then
-            if cfg.use_shaders then
-                helpers.res_mirror(
-                    {
-                        src = { x = 44, y = 15978, w = 340, h = 178 },
-                        dst = { x = cfg.tall_pie.x, y = cfg.tall_pie.y, w = 420 * cfg.tall_pie.size / 4, h = 423 * cfg.tall_pie.size / 4 },
-                        depth = 2,
-                        shader = "pie_chart",
-                    },
-                    cfg.tall_res[1], cfg.tall_res[2]
-                )
-            else
-                for _, ck in ipairs(pie_colors) do
-                    helpers.res_mirror(
-                        {
-                            src = { x = 44, y = 15978, w = 340, h = 178 },
-                            dst = { x = cfg.tall_pie.x, y = cfg.tall_pie.y, w = 420 * cfg.tall_pie.size / 4, h = 423 * cfg.tall_pie.size / 4 },
-                            depth = 2,
-                            color_key = ck,
-                        },
-                        cfg.tall_res[1], cfg.tall_res[2]
-                    )
-                end
-            end
-        else
-            helpers.res_mirror(
-                {
-                    src = { x = 44, y = 15978, w = 340, h = 221 },
-                    dst = { x = cfg.tall_pie.x, y = cfg.tall_pie.y, w = 420 * cfg.tall_pie.size / 4, h = 273 * cfg.tall_pie.size / 4 },
-                    depth = 2,
-                },
-                cfg.tall_res[1], cfg.tall_res[2]
-            )
-        end
-    end
-
-    if cfg.tall_percent.enabled then
-        if cfg.tall_percent.colorkey then
-            if cfg.use_shaders then
-                helpers.res_mirror(
-                    {
-                        src = { x = 291, y = 16163, w = 33, h = 25 },
-                        dst = { x = cfg.tall_percent.x, y = cfg.tall_percent.y, w = 33 * cfg.tall_percent.size, h = 25 * cfg.tall_percent.size },
-                        depth = 3,
-                        shader = cfg.percentages_match_text and "text" or "percentages",
-                    },
-                    cfg.tall_res[1], cfg.tall_res[2]
-                )
-            else
-                for _, ck in ipairs(percentage_colors) do
-                    helpers.res_mirror(
-                        {
-                            src = { x = 291, y = 16163, w = 33, h = 25 },
-                            dst = { x = cfg.tall_percent.x, y = cfg.tall_percent.y, w = 33 * cfg.tall_percent.size, h = 25 * cfg.tall_percent.size },
-                            depth = 3,
-                            color_key = ck,
-                        },
-                        cfg.tall_res[1], cfg.tall_res[2]
-                    )
-                end
-            end
-        else
-            helpers.res_mirror(
-                {
-                    src = { x = 291, y = 16163, w = 33, h = 25 },
-                    dst = { x = cfg.tall_percent.x, y = cfg.tall_percent.y, w = 33 * cfg.tall_percent.size, h = 25 * cfg.tall_percent.size },
-                    depth = 3,
-                },
-                cfg.tall_res[1], cfg.tall_res[2]
-            )
-        end
-    end
-
-    helpers.res_mirror(
-        {
-            src = cfg.stretched_measure
-                and { x = (cfg.tall_res[1] - 30) / 2, y = (cfg.tall_res[2] - 580) / 2, w = 30, h = 580 }
-                or { x = (cfg.tall_res[1] - 60) / 2, y = (cfg.tall_res[2] - 580) / 2, w = 60, h = 580 },
-            dst = { x = cfg.measuring_window.x, y = cfg.measuring_window.y, w = 70 * cfg.measuring_window.size, h = 40 * cfg.measuring_window.size },
-            depth = 2,
-        },
-        cfg.tall_res[1], cfg.tall_res[2]
-    )
 
     -- ==== IMAGES ====
-    helpers.res_image(
+    local mw_res = cfg.eye_zoom_res or cfg.tall_res
+    local mw_dst = (cfg.custom and cfg.custom.measuring_window and cfg.custom.measuring_window.dst)
+        or { x = 30, y = 340, w = 700, h = 400 }
+
+    add_image(
         cfg.stretched_measure and paths.stretched_overlay or paths.overlay,
         {
-            dst = { x = cfg.measuring_window.x, y = cfg.measuring_window.y, w = 70 * cfg.measuring_window.size, h = 40 * cfg.measuring_window.size },
+            dst = mw_dst,
             depth = 3,
         },
-        cfg.tall_res[1], cfg.tall_res[2]
+        mw_res[1], mw_res[2]
     )
-    helpers.res_image(
+    add_image(
         paths.tall_overlay,
         {
             dst = { x = 0, y = 0, w = cfg.resolution[1], h = cfg.resolution[2] },
             depth = 1,
         },
-        cfg.tall_res[1], cfg.tall_res[2]
+        mw_res[1], mw_res[2]
     )
-    helpers.res_image(
+    add_image(
         paths.wide_overlay,
         {
             dst = { x = 0, y = 0, w = cfg.resolution[1], h = cfg.resolution[2] },
@@ -258,7 +130,7 @@ return function(cfg, deps)
         },
         cfg.wide_res[1], cfg.wide_res[2]
     )
-    helpers.res_image(
+    add_image(
         paths.thin_overlay,
         {
             dst = { x = 0, y = 0, w = cfg.resolution[1], h = cfg.resolution[2] },
@@ -266,4 +138,8 @@ return function(cfg, deps)
         },
         cfg.thin_res[1], cfg.thin_res[2]
     )
+
+    return {
+        cleanup = cleanup,
+    }
 end
