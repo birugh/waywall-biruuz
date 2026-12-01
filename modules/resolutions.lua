@@ -12,7 +12,7 @@ return function(cfg, deps)
         end
     end
     local eye_zoom_enable = function()
-        if cfg.sens_change.enabled and not state.thin_active then
+        if cfg.sens_change.enabled then
             tools.set_sens(cfg.sens_change.eye_zoom)
         end
         state.thin_active = false
