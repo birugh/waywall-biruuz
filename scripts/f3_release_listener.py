@@ -5,8 +5,10 @@ Zero-dependency evdev listener for Waywall F3 toggle-on-release.
 Watches keyboard devices in /dev/input/event* and emits KEY_F24 via /dev/uinput
 only when F3 is released without a chord key being pressed while F3 was held.
 The chord keys are the Minecraft debug combos that do not open the debug screen
-(F3+A, F3+B, ...), so they do not toggle the F3 mirror. Any other key pressed
-while F3 is held does not cancel the emit.
+(F3+A, F3+B, ...), so they do not toggle the F3 mirror. A chord key also counts
+when it is already held down at F3 release (G held before F3, caps lock held in
+between, G released before F3). Any other key pressed while F3 is held does not
+cancel the emit.
 After F3+F4 the next plain F3 is skipped too, because Minecraft swallows it
 (MC-183776) and the mirror must stay in sync.
 
@@ -189,15 +191,25 @@ class F3State:
         self.f3_down = False
         self.f3_chord = False
         self.swallow_next_f3 = False
+        # Keys held right now. A chord key that is already down when F3 goes
+        # down (G held before F3, or a modifier held in between) still counts
+        # as a chord.
+        self.pressed = set()
 
     def handle(self, code, value):
+        if value != 0:
+            self.pressed.add(code)
+        else:
+            self.pressed.discard(code)
+
         if code == KEY_F3:
-            if value == 1:
+            if value != 0:
                 self.f3_down = True
                 self.f3_chord = False
-            elif value == 0:
+            else:
+                chord = self.f3_chord or bool(self.pressed & CHORD_KEYS)
                 emit = False
-                if self.f3_down and not self.f3_chord:
+                if self.f3_down and not chord:
                     if self.swallow_next_f3:
                         self.swallow_next_f3 = False
                     else:
@@ -205,7 +217,7 @@ class F3State:
                 self.f3_down = False
                 self.f3_chord = False
                 return emit
-        elif self.f3_down and value == 1 and code in CHORD_KEYS:
+        elif self.f3_down and value != 0 and code in CHORD_KEYS:
             self.f3_chord = True
             # Any other debug combo clears Minecraft's swallowed F3 state.
             self.swallow_next_f3 = code in SWALLOW_AFTER_KEYS
