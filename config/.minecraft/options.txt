@@ -14,14 +14,14 @@ reducedDebugInfo:false
 snooperEnabled:false
 showSubtitles:true
 touchscreen:false
-fullscreen:true
+fullscreen:false
 bobView:false
 toggleCrouch:false
 toggleSprint:true
 mouseSensitivity:0.02288818359375
 fov:1.0
 gamma:5.0
-renderDistance:8
+renderDistance:4
 entityDistanceScaling:5.0
 guiScale:0
 particles:1
