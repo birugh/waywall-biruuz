@@ -41,6 +41,7 @@ KEY_D = 32
 KEY_F = 33
 KEY_G = 34
 KEY_H = 35
+KEY_X = 45
 KEY_C = 46
 KEY_B = 48
 KEY_N = 49
@@ -61,6 +62,7 @@ CHORD_KEYS = {
     KEY_P,  # pause on lost focus
     KEY_Q,  # help
     KEY_T,  # reload resource packs
+    KEY_X,  # clear debug chart history
 }
 
 # Minecraft bug MC-183776: after the F3+F4 game mode switcher, the next plain
