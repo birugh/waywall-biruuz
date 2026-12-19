@@ -62,6 +62,7 @@ return function(cfg, deps)
         tall = cfg.tall_res,
         eye_zoom = cfg.eye_zoom_res,
         wide = cfg.wide_res,
+        f3 = cfg.f3_res,
     }
     local function resolve_res_list(res_cfg)
         if not res_cfg then
@@ -86,11 +87,17 @@ return function(cfg, deps)
 
     for _, m in pairs(cfg.custom or {}) do
         if type(m) == "table" and m.enabled ~= false and m.src and m.dst then
+            local dst = {
+                x = m.dst.x,
+                y = m.dst.y,
+                w = m.dst.w or (m.dst.scale and m.src.w * m.dst.scale),
+                h = m.dst.h or (m.dst.scale and m.src.h * m.dst.scale),
+            }
             for _, target_res in ipairs(resolve_res_list(m.res)) do
                 add_mirror(
                     {
                         src = m.src,
-                        dst = m.dst,
+                        dst = dst,
                         depth = m.depth or 2,
                         color_key = m.color_key,
                         shader = m.shader,

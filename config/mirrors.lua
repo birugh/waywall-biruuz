@@ -2,7 +2,7 @@
 return {
     percentages_match_text = false,
     stretched_measure = false,
-    use_shaders = false,
+    use_shaders = true,
 
     custom = {
         -- secondary pie chart percentage
@@ -69,6 +69,16 @@ return {
             src = { x = 162, y = 7902, w = 60, h = 580 },
             dst = { x = 30, y = 340, w = 700, h = 400 },
             depth = 2,
+        },
+
+        -- f3 mirror (default resolution, 1 mirror bebas)
+        f3_e_count = {
+            enabled = true,
+            res = "f3",
+            src = { x = 336, y = 692, w = 20, h = 28 },
+            dst = { x = 928, y = 840, scale = 3 },
+            depth = 2,
+            shader = "text",
         },
     },
 }
