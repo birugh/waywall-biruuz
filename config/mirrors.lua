@@ -75,17 +75,12 @@ return {
 		difficulty_value = {
 			enabled = true,
 			res = "f3",
-			src = { x = 336, y = 689, w = 23, h = 34 },
-			dst = { x = 934, y = 865, scale = 2 },
+			src = { x = 336, y = 689, w = 20, h = 34 },
+			dst = { x = 938, y = 868, scale = 2 },
 			depth = 2,
-			shader = {
+      shader = {
 				type = "text",
 				color = "#ffffff",
-				text_background = {
-					type = "stroke",
-					color = "#090909",
-					size = 2,
-				},
 			},
 		},
 

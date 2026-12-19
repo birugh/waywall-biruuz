@@ -10,7 +10,7 @@ return {
     f3_res = { 1920, 1080 },
 
     bg_col = "#010101",
-    toggle_bg_picture = true,
+    toggle_bg_picture = false,
     text_col = "#FFFFFF",
     pie_chart_1 = "#EC6E4E",
     pie_chart_2 = "#46CE66",
