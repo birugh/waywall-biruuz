@@ -3,9 +3,10 @@
 Zero-dependency evdev listener for Waywall F3 toggle-on-release.
 
 Watches keyboard devices in /dev/input/event* and emits KEY_F24 via /dev/uinput
-only when F3 is released without a chord key being pressed while F3 was held
-(so F3+F4, which does not open the Minecraft debug screen, does not toggle the
-F3 mirror). Any other key pressed while F3 is held does not cancel the emit.
+only when F3 is released without a chord key being pressed while F3 was held.
+The chord keys are the Minecraft debug combos that do not open the debug screen
+(F3+A, F3+B, ...), so they do not toggle the F3 mirror. Any other key pressed
+while F3 is held does not cancel the emit.
 After F3+F4 the next plain F3 is skipped too, because Minecraft swallows it
 (MC-183776) and the mirror must stay in sync.
 
@@ -31,10 +32,36 @@ SYN_REPORT = 0x00
 KEY_F3 = 61
 KEY_F4 = 62
 KEY_F24 = 194
+KEY_Q = 16
+KEY_T = 20
+KEY_I = 23
+KEY_P = 25
+KEY_A = 30
+KEY_D = 32
+KEY_F = 33
+KEY_G = 34
+KEY_H = 35
+KEY_C = 46
+KEY_B = 48
+KEY_N = 49
 
 # Keys that cancel the KEY_F24 emit when pressed while F3 is held, because that
 # combo does not open the Minecraft debug screen. Add evdev KEY_* codes here.
-CHORD_KEYS = {KEY_F4}
+CHORD_KEYS = {
+    KEY_F4,  # game mode switcher
+    KEY_A,  # reload chunks
+    KEY_B,  # entity hitboxes
+    KEY_C,  # copy coordinates
+    KEY_D,  # clear chat
+    KEY_F,  # render distance
+    KEY_G,  # chunk borders
+    KEY_H,  # advanced tooltips
+    KEY_I,  # copy block/entity data
+    KEY_N,  # toggle spectator/creative
+    KEY_P,  # pause on lost focus
+    KEY_Q,  # help
+    KEY_T,  # reload resource packs
+}
 
 # Minecraft bug MC-183776: after the F3+F4 game mode switcher, the next plain
 # F3 press does not toggle the debug screen (it takes two presses). So the mirror
