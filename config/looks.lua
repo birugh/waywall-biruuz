@@ -7,6 +7,7 @@ return {
     wide_res = { 1920, 300 },
     eye_zoom_res = { 384, 16384 },
     tall_res = { 384, 16382 },
+    f3_res = { 1920, 1080 },
 
     bg_col = "#010101",
     toggle_bg_picture = true,
