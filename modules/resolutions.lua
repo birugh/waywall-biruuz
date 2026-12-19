@@ -29,6 +29,12 @@ return function(cfg, deps)
         end
         state.thin_active = false
     end
+    local f3_enable = function()
+        if cfg.sens_change.enabled then
+            tools.set_sens(cfg.sens_change.normal)
+        end
+        state.thin_active = false
+    end
     local res_disable = function()
         if cfg.sens_change.enabled then
             tools.set_sens(cfg.sens_change.normal)
@@ -37,17 +43,37 @@ return function(cfg, deps)
     end
 
     -- ==== RESOLUTIONS ====
+    state.f3_active = state.f3_active or false
+    local other_res = { cfg.thin_res, cfg.tall_res, cfg.wide_res, cfg.eye_zoom_res }
+    local function is_other_res(w, h)
+        for _, r in ipairs(other_res) do
+            if w == r[1] and h == r[2] then
+                return true
+            end
+        end
+        return false
+    end
+
     local make_res = function(width, height, enable, disable)
         return function()
             local active_width, active_height = waywall.active_res()
 
             if active_width == width and active_height == height then
-                if cfg.enable_resize_animations then
-                    os.execute('echo "0x0" > ~/.resetti_state')
-                    waywall.sleep(17)
+                if state.f3_active then
+                    if cfg.enable_resize_animations then
+                        os.execute(string.format('echo "%dx%d" > ~/.resetti_state', cfg.f3_res[1], cfg.f3_res[2]))
+                        waywall.sleep(17)
+                    end
+                    waywall.set_resolution(cfg.f3_res[1], cfg.f3_res[2])
+                    f3_enable()
+                else
+                    if cfg.enable_resize_animations then
+                        os.execute('echo "0x0" > ~/.resetti_state')
+                        waywall.sleep(17)
+                    end
+                    waywall.set_resolution(0, 0)
+                    disable()
                 end
-                waywall.set_resolution(0, 0)
-                disable()
             else
                 if cfg.enable_resize_animations then
                     os.execute(string.format('echo "%dx%d" > ~/.resetti_state', width, height))
@@ -59,11 +85,39 @@ return function(cfg, deps)
         end
     end
 
+    local f3_res = function()
+        state.f3_active = not state.f3_active
+        local active_w, active_h = waywall.active_res()
+
+        if is_other_res(active_w, active_h) then
+            return false
+        end
+
+        if state.f3_active then
+            if cfg.enable_resize_animations then
+                os.execute(string.format('echo "%dx%d" > ~/.resetti_state', cfg.f3_res[1], cfg.f3_res[2]))
+                waywall.sleep(17)
+            end
+            waywall.set_resolution(cfg.f3_res[1], cfg.f3_res[2])
+            f3_enable()
+        else
+            if cfg.enable_resize_animations then
+                os.execute('echo "0x0" > ~/.resetti_state')
+                waywall.sleep(17)
+            end
+            waywall.set_resolution(0, 0)
+            res_disable()
+        end
+
+        return false
+    end
+
     local resolutions = {
         thin = make_res(cfg.thin_res[1], cfg.thin_res[2], thin_enable, res_disable),
         eye_zoom = make_res(cfg.eye_zoom_res[1], cfg.eye_zoom_res[2], eye_zoom_enable, res_disable),
         tall = make_res(cfg.tall_res[1], cfg.tall_res[2], tall_enable, res_disable),
         wide = make_res(cfg.wide_res[1], cfg.wide_res[2], wide_enable, res_disable),
+        f3 = f3_res,
     }
 
     local function chat_mode_helper(body)
@@ -80,7 +134,11 @@ return function(cfg, deps)
             if mode.f3_safe and waywall.get_key("F3") then
                 return false
             end
-            return run()
+            local res = run()
+            if mode.passthrough then
+                return false
+            end
+            return res
         end
 
         if ingame_only then
