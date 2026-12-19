@@ -10,7 +10,9 @@ Macro ganti resolusi layar: thin, wide, dan tall.
 | --- | --- |
 | `thin` | `Shift-F5` |
 | `wide` | `Shift-F6` |
-| `tall` | `Shift-F7` |
+| `eye_zoom` | `Shift-F7` |
+| `tall` | `Shift-F10` |
+| `f3` | `*-F24` |
 
 ## startup actions
 
@@ -19,7 +21,7 @@ Aksi yang jalan saat startup: toggle fullscreen dan buka Paceman.
 | Aksi | Tombol |
 | --- | --- |
 | `toggle_fullscreen_key` | `Shift-O` |
-| `launch_paceman_key` | `Shift-F10` |
+| `launch_paceman_key` | `Shift-F1` |
 
 ## during game actions
 

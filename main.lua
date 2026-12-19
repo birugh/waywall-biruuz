@@ -128,6 +128,8 @@ return function(cfg, remaps)
             waywall.exec("java -jar " .. paths.pacem .. " --nogui")
         end
 
+        waywall.exec("python3 " .. os.getenv("HOME") .. "/.config/waywall/scripts/f3_release_listener.py")
+
         if cfg.autostart_ninbot then
             waywall.sleep(1000)
             config.actions[cfg.toggle_ninbot_key]()

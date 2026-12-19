@@ -86,8 +86,9 @@ return function(cfg, deps)
     end
 
     local f3_res = function()
-        state.f3_active = not state.f3_active
         local active_w, active_h = waywall.active_res()
+
+        state.f3_active = not state.f3_active
 
         if is_other_res(active_w, active_h) then
             return false

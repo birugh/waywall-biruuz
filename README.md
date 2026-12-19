@@ -16,6 +16,8 @@ Fork dari [waywall_generic_config](https://github.com/arjuncgore/waywall_generic
 
 5. Kalkulator sensitivitas di-bundle. Kalkulator sens mcsr (buat ngitung sens boat eye) ikut dibawa sebagai submodule, jadi tinggal clone langsung kebawa.
 
+6. Toggle F3 lewat `scripts/f3_release_listener.py`. `F24` dikirim pas F3 dilepas, jadi debug menu Minecraft dan `f3_res` tetap sinkron. Combo yang nggak buka debug menu (`F3+F4` ganti gamemode) dikecualikan lewat daftar `CHORD_KEYS` di script itu; tombol lain (WASD, shift, trigger thin) nggak batalin pengiriman. Combo Minecraft lain yang juga nggak buka debug menu tinggal ditambahin kodenya ke `CHORD_KEYS`. Habis `F3+F4`, Minecraft butuh dua kali tekan F3 untuk buka debug menu (bug MC-183776), jadi listener ikut ngelewatin satu tekan F3 biar mirror tetap sinkron.
+
 ## Instalasi
 
 ```bash

@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""
+Zero-dependency evdev listener for Waywall F3 toggle-on-release.
+
+Watches keyboard devices in /dev/input/event* and emits KEY_F24 via /dev/uinput
+only when F3 is released without a chord key being pressed while F3 was held
+(so F3+F4, which does not open the Minecraft debug screen, does not toggle the
+F3 mirror). Any other key pressed while F3 is held does not cancel the emit.
+After F3+F4 the next plain F3 is skipped too, because Minecraft swallows it
+(MC-183776) and the mirror must stay in sync.
+
+Prerequisites:
+  - User in 'input' group (sudo usermod -aG input $USER)
+  - /dev/uinput writable by 'input' group
+"""
+
+import errno
+import fcntl
+import glob
+import os
+import select
+import signal
+import struct
+import sys
+
+# Linux input event constants
+EV_SYN = 0x00
+EV_KEY = 0x01
+SYN_REPORT = 0x00
+
+KEY_F3 = 61
+KEY_F4 = 62
+KEY_F24 = 194
+
+# Keys that cancel the KEY_F24 emit when pressed while F3 is held, because that
+# combo does not open the Minecraft debug screen. Add evdev KEY_* codes here.
+CHORD_KEYS = {KEY_F4}
+
+# Minecraft bug MC-183776: after the F3+F4 game mode switcher, the next plain
+# F3 press does not toggle the debug screen (it takes two presses). So the mirror
+# must skip one toggle to stay in sync.
+SWALLOW_AFTER_KEYS = {KEY_F4}
+
+# input_event struct on 64-bit Linux: long tv_sec, long tv_usec, uint16 type, uint16 code, int32 value
+EVENT_FORMAT = "llHHI"
+EVENT_SIZE = struct.calcsize(EVENT_FORMAT)
+
+# ioctl helpers (Linux x86_64/arm64)
+_IOC_NRBITS = 8
+_IOC_TYPEBITS = 8
+_IOC_SIZEBITS = 14
+_IOC_NRSHIFT = 0
+_IOC_TYPESHIFT = _IOC_NRSHIFT + _IOC_NRBITS
+_IOC_SIZESHIFT = _IOC_TYPESHIFT + _IOC_TYPEBITS
+_IOC_DIRSHIFT = _IOC_SIZESHIFT + _IOC_SIZEBITS
+_IOC_WRITE = 1
+_IOC_READ = 2
+
+
+def _ioc(direction, ioc_type, nr, size):
+    return (
+        (direction << _IOC_DIRSHIFT)
+        | (ord(ioc_type) << _IOC_TYPESHIFT)
+        | (nr << _IOC_NRSHIFT)
+        | (size << _IOC_SIZESHIFT)
+    )
+
+
+def _eviocgbit(ev, length):
+    return _ioc(_IOC_READ, "E", 0x20 + ev, length)
+
+
+def _eviocgname(length):
+    return _ioc(_IOC_READ, "E", 0x06, length)
+
+
+UI_SET_EVBIT = _ioc(_IOC_WRITE, "U", 100, 4)
+UI_SET_KEYBIT = _ioc(_IOC_WRITE, "U", 101, 4)
+UI_DEV_CREATE = _ioc(0, "U", 1, 0)
+UI_DEV_DESTROY = _ioc(0, "U", 2, 0)
+
+VIRTUAL_DEVICE_NAME = b"waywall-f3-release"
+
+
+def _has_bit(buf, bit):
+    byte_idx = bit // 8
+    if byte_idx >= len(buf):
+        return False
+    return bool(buf[byte_idx] & (1 << (bit % 8)))
+
+
+def _device_name(fd):
+    buf = bytearray(256)
+    try:
+        fcntl.ioctl(fd, _eviocgname(len(buf)), buf, True)
+        return buf.split(b"\x00", 1)[0]
+    except OSError:
+        return b""
+
+
+def _is_f3_keyboard(fd):
+    if _device_name(fd) == VIRTUAL_DEVICE_NAME:
+        return False
+    ev_bits = bytearray(4)
+    try:
+        fcntl.ioctl(fd, _eviocgbit(0, len(ev_bits)), ev_bits, True)
+    except OSError:
+        return False
+    if not _has_bit(ev_bits, EV_KEY):
+        return False
+    key_bits = bytearray(96)
+    try:
+        fcntl.ioctl(fd, _eviocgbit(EV_KEY, len(key_bits)), key_bits, True)
+    except OSError:
+        return False
+    return _has_bit(key_bits, KEY_F3)
+
+
+def open_keyboards():
+    fds = {}
+    for path in sorted(glob.glob("/dev/input/event*")):
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        except OSError:
+            continue
+        if _is_f3_keyboard(fd):
+            fds[fd] = path
+        else:
+            os.close(fd)
+    return fds
+
+
+def create_uinput_device():
+    fd = os.open("/dev/uinput", os.O_WRONLY | os.O_NONBLOCK)
+    fcntl.ioctl(fd, UI_SET_EVBIT, EV_KEY)
+    fcntl.ioctl(fd, UI_SET_EVBIT, EV_SYN)
+    fcntl.ioctl(fd, UI_SET_KEYBIT, KEY_F24)
+
+    # struct uinput_user_dev (legacy interface, universally supported):
+    # char name[80], input_id (4 x uint16), uint32 ff_effects_max, int32 absmax/min/fuzz/flat[64]
+    name = VIRTUAL_DEVICE_NAME.ljust(80, b"\x00")
+    header = struct.pack("80sHHHHI", name, 0x03, 0x1234, 0x5678, 1, 0)
+    abs_pad = b"\x00" * (4 * 64 * 4)
+    os.write(fd, header + abs_pad)
+    fcntl.ioctl(fd, UI_DEV_CREATE)
+    return fd
+
+
+def emit_key(uinput_fd, code):
+    for value in (1, 0):
+        ev = struct.pack(EVENT_FORMAT, 0, 0, EV_KEY, code, value)
+        syn = struct.pack(EVENT_FORMAT, 0, 0, EV_SYN, SYN_REPORT, 0)
+        os.write(uinput_fd, ev + syn)
+
+
+class F3State:
+    """Tracks F3 key state. Returns True from handle() when KEY_F24 must be sent."""
+
+    def __init__(self):
+        self.f3_down = False
+        self.f3_chord = False
+        self.swallow_next_f3 = False
+
+    def handle(self, code, value):
+        if code == KEY_F3:
+            if value == 1:
+                self.f3_down = True
+                self.f3_chord = False
+            elif value == 0:
+                emit = False
+                if self.f3_down and not self.f3_chord:
+                    if self.swallow_next_f3:
+                        self.swallow_next_f3 = False
+                    else:
+                        emit = True
+                self.f3_down = False
+                self.f3_chord = False
+                return emit
+        elif self.f3_down and value == 1 and code in CHORD_KEYS:
+            self.f3_chord = True
+            # Any other debug combo clears Minecraft's swallowed F3 state.
+            self.swallow_next_f3 = code in SWALLOW_AFTER_KEYS
+        return False
+
+
+def acquire_single_instance_lock():
+    lock_path = "/tmp/waywall-f3-release.lock"
+    lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as err:
+        os.close(lock_fd)
+        if err.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+            return None
+        raise
+    return lock_fd
+
+
+def main():
+    lock_fd = acquire_single_instance_lock()
+    if lock_fd is None:
+        return 0
+
+    running = True
+
+    def _stop(_signum, _frame):
+        nonlocal running
+        running = False
+
+    signal.signal(signal.SIGINT, _stop)
+    signal.signal(signal.SIGTERM, _stop)
+
+    uinput_fd = create_uinput_device()
+    kb_fds = open_keyboards()
+
+    state = F3State()
+
+    try:
+        while running:
+            if not kb_fds:
+                break
+            try:
+                readable, _, _ = select.select(list(kb_fds.keys()), [], [], 1.0)
+            except select.error as err:
+                if err.args and err.args[0] == errno.EINTR:
+                    continue
+                raise
+
+            for fd in readable:
+                try:
+                    data = os.read(fd, EVENT_SIZE * 64)
+                except OSError as err:
+                    if err.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                        continue
+                    os.close(fd)
+                    kb_fds.pop(fd, None)
+                    continue
+
+                if not data:
+                    os.close(fd)
+                    kb_fds.pop(fd, None)
+                    continue
+
+                for offset in range(0, len(data) - (len(data) % EVENT_SIZE), EVENT_SIZE):
+                    _, _, ev_type, code, value = struct.unpack_from(EVENT_FORMAT, data, offset)
+                    if ev_type != EV_KEY:
+                        continue
+                    if state.handle(code, value):
+                        emit_key(uinput_fd, KEY_F24)
+    finally:
+        for fd in list(kb_fds.keys()):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        try:
+            fcntl.ioctl(uinput_fd, UI_DEV_DESTROY)
+        except OSError:
+            pass
+        try:
+            os.close(uinput_fd)
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    sys.exit(main() or 0)

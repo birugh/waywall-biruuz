@@ -5,7 +5,7 @@ return {
     wide = { key = "Shift-F6", f3_safe = true, ingame_only = true },
     eye_zoom = { key = "Shift-F7", f3_safe = false, ingame_only = false },
     tall = { key = "Shift-F10", f3_safe = false, ingame_only = false },
-    f3 = { key = "*-F3", f3_safe = false, ingame_only = true, passthrough = true },
+    f3 = { key = "*-F24", f3_safe = false, ingame_only = true, passthrough = false },
 
     -- startup actions
     toggle_fullscreen_key = "Shift-O",
