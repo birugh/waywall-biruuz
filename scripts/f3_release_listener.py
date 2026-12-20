@@ -3,14 +3,21 @@
 Zero-dependency evdev listener for Waywall F3 toggle-on-release.
 
 Watches keyboard devices in /dev/input/event* and emits KEY_F24 via /dev/uinput
-only when F3 is released without a chord key being pressed while F3 was held.
-The chord keys are the Minecraft debug combos that do not open the debug screen
-(F3+A, F3+B, ...), so they do not toggle the F3 mirror. A chord key also counts
-when it is already held down at F3 release (G held before F3, caps lock held in
-between, G released before F3). Any other key pressed while F3 is held does not
-cancel the emit.
-After F3+F4 the next plain F3 is skipped too, because Minecraft swallows it
-(MC-183776) and the mirror must stay in sync.
+only when F3 is released as a plain F3 press. The chord keys are the Minecraft
+debug combos that do not open or close the debug screen (F3+A, F3+B, ...). The
+listener mirrors Minecraft exactly: a combo only counts when the combo key is
+pressed while F3 is held. A key already held before F3, or still held at F3
+release without being pressed during it, does not count. Any other key pressed
+while F3 is held does not cancel the emit.
+After F3+F4 the next plain F3 is skipped too, because Minecraft 1.16.1 swallows
+it (MC-183776) and the mirror must stay in sync.
+
+The codes in CHORD_KEYS are the keys this listener sees, which is the output of
+kanata, before waywall applies remaps.lua. So each entry is the physical key
+that waywall remaps to a Minecraft debug combo key (for example physical 1 is
+mapped to H, so KEY_1 is the advanced-tooltips chord. Minecraft 1.16.1 has no
+F3+1/2/3 debug chart combos (added in 1.17), so physical H/8/KPPLUS are not
+chords).
 
 Prerequisites:
   - User in 'input' group (sudo usermod -aG input $USER)
@@ -34,37 +41,41 @@ SYN_REPORT = 0x00
 KEY_F3 = 61
 KEY_F4 = 62
 KEY_F24 = 194
+KEY_ESC = 1
+KEY_1 = 2
 KEY_Q = 16
 KEY_T = 20
 KEY_I = 23
 KEY_P = 25
-KEY_A = 30
 KEY_D = 32
 KEY_F = 33
-KEY_G = 34
-KEY_H = 35
 KEY_X = 45
 KEY_C = 46
+KEY_V = 47
 KEY_B = 48
 KEY_N = 49
 
-# Keys that cancel the KEY_F24 emit when pressed while F3 is held, because that
-# combo does not open the Minecraft debug screen. Add evdev KEY_* codes here.
+# Pre-remap keys whose Minecraft key (after remaps.lua) is a debug combo.
+# A combo key does not toggle the debug screen on F3 release, so it must not
+# emit KEY_F24 either. Physical key -> key the game sees:
+#   X->A, D->B, P->C, C->D, N->F, V->G, 1->H, Q->I, F->N, B->P, I->Q,
+#   T->T. Minecraft 1.16.1 has no F3+1/2/3 chart combos, so physical H, 8 and
+#   KPPLUS (game sees 1, 2, 3) do not count as chords.
 CHORD_KEYS = {
-    KEY_F4,  # game mode switcher
-    KEY_A,  # reload chunks
-    KEY_B,  # entity hitboxes
-    KEY_C,  # copy coordinates
-    KEY_D,  # clear chat
-    KEY_F,  # render distance
-    KEY_G,  # chunk borders
-    KEY_H,  # advanced tooltips
-    KEY_I,  # copy block/entity data
-    KEY_N,  # toggle spectator/creative
-    KEY_P,  # pause on lost focus
-    KEY_Q,  # help
-    KEY_T,  # reload resource packs
-    KEY_X,  # clear debug chart history
+    KEY_F4,      # game mode switcher
+    KEY_X,       # reload chunks (game sees A)
+    KEY_D,       # entity hitboxes (game sees B)
+    KEY_P,       # copy coordinates (game sees C)
+    KEY_C,       # clear chat (game sees D)
+    KEY_N,       # render distance (game sees F)
+    KEY_V,       # chunk borders (game sees G)
+    KEY_1,       # advanced tooltips (game sees H)
+    KEY_Q,       # copy block/entity data (game sees I)
+    KEY_F,       # toggle spectator/creative (game sees N)
+    KEY_B,       # pause on lost focus (game sees P)
+    KEY_I,       # help (game sees Q)
+    KEY_T,       # reload resource packs (game sees T)
+    KEY_ESC,     # pause without opening the game menu
 }
 
 # Minecraft bug MC-183776: after the F3+F4 game mode switcher, the next plain
@@ -191,36 +202,35 @@ class F3State:
         self.f3_down = False
         self.f3_chord = False
         self.swallow_next_f3 = False
-        # Keys held right now. A chord key that is already down when F3 goes
-        # down (G held before F3, or a modifier held in between) still counts
-        # as a chord.
-        self.pressed = set()
 
     def handle(self, code, value):
-        if value != 0:
-            self.pressed.add(code)
-        else:
-            self.pressed.discard(code)
+        if value == 2:
+            # Autorepeat: key state did not change.
+            return False
 
         if code == KEY_F3:
             if value != 0:
                 self.f3_down = True
                 self.f3_chord = False
             else:
-                chord = self.f3_chord or bool(self.pressed & CHORD_KEYS)
                 emit = False
-                if self.f3_down and not chord:
+                if self.f3_down and not self.f3_chord:
                     if self.swallow_next_f3:
+                        # MC-183776: Minecraft ignores this F3 release.
                         self.swallow_next_f3 = False
                     else:
                         emit = True
                 self.f3_down = False
                 self.f3_chord = False
                 return emit
-        elif self.f3_down and value != 0 and code in CHORD_KEYS:
-            self.f3_chord = True
-            # Any other debug combo clears Minecraft's swallowed F3 state.
-            self.swallow_next_f3 = code in SWALLOW_AFTER_KEYS
+        elif value != 0 and code in CHORD_KEYS:
+            if value == 1 and self.f3_down:
+                # Combo pressed while F3 is held: Minecraft uses the key as a
+                # debug modifier, so F3 release will not toggle the debug screen.
+                # A key held before F3 does not count.
+                self.f3_chord = True
+                # Any other debug combo clears Minecraft's swallowed F3 state.
+                self.swallow_next_f3 = code in SWALLOW_AFTER_KEYS
         return False
 
 
