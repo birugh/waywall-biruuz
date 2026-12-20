@@ -22,3 +22,18 @@ The user communicates in Indonesian — respond in Indonesian.
 - `extras.lua` — extension hook.
 - `scripts/mcsr-calcsens` — git submodule (mcsr sensitivity calculator). Cloning the fork requires `--recurse-submodules`; a plain clone needs `git submodule update --init --recursive`. Updating it = commit the new submodule pointer (`git add scripts/mcsr-calcsens`).
 - `.github/workflows/sync-1440.yml` — upstream's workflow (rebases the 1440 branch onto main). The fork has no 1440 branch, so the action fails harmlessly; leave it alone unless asked.
+
+## Tests
+
+Use the `justfile` in the repo root — do not run the test commands by hand.
+
+- `just test` — Lua smoke test (`luajit tests/run.lua`) and F3 listener Python tests.
+- `just test-lua` — Lua smoke test only.
+- `just test-python` — F3 listener Python tests only (`scripts/f3_release_listener.py`).
+
+Run `just test` after changing any Lua/Python code, keybinds, `remaps.lua`, or the F3 listener. All three recipes must pass.
+
+## Gotchas
+
+- **False-chord leak (`F3 → bug_keybind → release F3 → mirror opens`)** — the listener treats a key as a Minecraft debug chord, but the game does not, so the game opens the debug menu while the listener emits `KEY_F24` anyway (or the reverse: the listener skips it and the mirror stays closed). The listener reads keys before `remaps.lua`, so `CHORD_KEYS` holds the physical keys that waywall remaps to debug keys; when remaps are off it uses `CHORD_KEYS_RAW` (the raw 1.16.1 chord keys). Minecraft is 1.16.1: `F3+1/2/3`, `F3+L`, `F3+X`, and `F3+V` are not chords there. Do not add a key to a chord set unless the game really treats it as a debug chord in that remaps mode, and keep both sets in sync with `remaps.lua`.
+- **Remaps toggle state** — `Shift-F9` (`cfg.toggle_remaps_key`) writes `on`/`off` atomically to `~/.cache/waywall/remaps-state` on load and after each toggle; `scripts/f3_release_listener.py` reads it to pick `CHORD_KEYS` vs `CHORD_KEYS_RAW`. Lua changes in `main.lua` and `modules/actions.lua` need a waywall restart/reload before the state file is written.
