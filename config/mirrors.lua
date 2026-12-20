@@ -104,7 +104,7 @@ return {
 		pie_chart_directory = {
 			enabled = true,
 			res = "f3",
-			src = { x = 1590, y = 860, w = 108, h = 72 },
+			src = { x = 1590, y = 860, w = 108, h = 70 },
 			dst = { x = 1000, y = 704, scale = 3 },
 			depth = 2,
 			shader = {
