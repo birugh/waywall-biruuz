@@ -24,6 +24,29 @@ local debug_text = "Press Shift + I to show keybinds.\n\n" ..
 
 -- ==== CONFIG TABLE ====
 
+-- Shared remaps status file read by scripts/f3_release_listener.py.
+-- Written atomically (temp file + rename) after every toggle and on load.
+local function write_remaps_state(active)
+    local dir = os.getenv("HOME") .. "/.cache/waywall"
+    os.execute('mkdir -p "' .. dir .. '"')
+    local path = dir .. "/remaps-state"
+    local tmp = path .. ".tmp"
+    local f = io.open(tmp, "w")
+    if not f then
+        print("Failed to open remaps state file: " .. tmp)
+        return false
+    end
+    f:write(active and "on\n" or "off\n")
+    f:close()
+    local ok, err = os.rename(tmp, path)
+    if not ok then
+        print("Failed to write remaps state file: " .. tostring(err))
+        os.remove(tmp)
+        return false
+    end
+    return true
+end
+
 return function(cfg, remaps)
     -- shared state: hidup hanya di orkestrator, di-inject via deps
     local state = {
@@ -76,6 +99,7 @@ return function(cfg, remaps)
         paths = paths,
         state = state,
         config = config,
+        write_remaps_state = write_remaps_state,
     }
 
     -- ==== MODULES ====
@@ -128,6 +152,9 @@ return function(cfg, remaps)
             waywall.exec("java -jar " .. paths.pacem .. " --nogui")
         end
 
+        -- Write remaps status before starting the listener so it never reads
+        -- a stale value from an earlier session.
+        write_remaps_state(state.remaps_active)
         waywall.exec("python3 " .. os.getenv("HOME") .. "/.config/waywall/scripts/f3_release_listener.py")
 
         if cfg.autostart_ninbot then

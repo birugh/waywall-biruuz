@@ -53,19 +53,42 @@ return function(cfg, deps)
                 state.rebind_text:close()
                 state.rebind_text = nil
             end
-            if state.remaps_active then
-                state.remaps_active = false
-                waywall.set_remaps({})
-
-                if cfg.xkb_config.enabled then
-                    waywall.set_keymap({
-                        layout = nil,
-                        rules = nil,
-                        variant = nil,
-                        options = nil,
-                    })
+            local new_active = not state.remaps_active
+            local ok = pcall(function()
+                if new_active then
+                    waywall.set_remaps(remaps)
+                    if cfg.xkb_config.enabled then
+                        waywall.set_keymap({
+                            layout = cfg.xkb_config.layout,
+                            rules = cfg.xkb_config.rules,
+                            variant = cfg.xkb_config.variant,
+                            options = cfg.xkb_config.options
+                        })
+                    end
+                else
+                    waywall.set_remaps({})
+                    if cfg.xkb_config.enabled then
+                        waywall.set_keymap({
+                            layout = nil,
+                            rules = nil,
+                            variant = nil,
+                            options = nil,
+                        })
+                    end
                 end
-
+            end)
+            if not ok then
+                print("Failed to toggle remaps")
+                if deps.write_remaps_state then
+                    deps.write_remaps_state(state.remaps_active)
+                end
+                return
+            end
+            state.remaps_active = new_active
+            if deps.write_remaps_state then
+                deps.write_remaps_state(state.remaps_active)
+            end
+            if not new_active then
                 state.rebind_text = waywall.text(cfg.remaps_text_config.text,
                     {
                         x = cfg.remaps_text_config.x,
@@ -73,18 +96,6 @@ return function(cfg, deps)
                         color = cfg.remaps_text_config.color,
                         size = cfg.remaps_text_config.size
                     })
-            else
-                state.remaps_active = true
-                waywall.set_remaps(remaps)
-
-                if cfg.xkb_config.enabled then
-                    waywall.set_keymap({
-                        layout = cfg.xkb_config.layout,
-                        rules = cfg.xkb_config.rules,
-                        variant = cfg.xkb_config.variant,
-                        options = cfg.xkb_config.options
-                    })
-                end
             end
         end,
 

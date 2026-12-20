@@ -19,6 +19,12 @@ mapped to H, so KEY_1 is the advanced-tooltips chord. Minecraft 1.16.1 has no
 F3+1/2/3 debug chart combos (added in 1.17), so physical H/8/KPPLUS are not
 chords).
 
+When waywall remaps are toggled off (Shift-F9), the game sees the physical keys
+directly, so the listener switches to CHORD_KEYS_RAW. Waywall writes the status
+to ~/.cache/waywall/remaps-state ("on" or "off", written atomically) on load
+and after every toggle. If the file is missing or unreadable, the listener keeps
+its last known status (default "on").
+
 Prerequisites:
   - User in 'input' group (sudo usermod -aG input $USER)
   - /dev/uinput writable by 'input' group
@@ -47,8 +53,11 @@ KEY_Q = 16
 KEY_T = 20
 KEY_I = 23
 KEY_P = 25
+KEY_A = 30
 KEY_D = 32
 KEY_F = 33
+KEY_G = 34
+KEY_H = 35
 KEY_X = 45
 KEY_C = 46
 KEY_V = 47
@@ -77,6 +86,27 @@ CHORD_KEYS = {
     KEY_T,       # reload resource packs (game sees T)
     KEY_ESC,     # pause without opening the game menu
 }
+
+# Same list for remaps off: the game sees physical keys, so these are the raw
+# Minecraft 1.16.1 debug combo keys. F3+1/2/3 and F3+V/X do not exist in 1.16.1.
+CHORD_KEYS_RAW = {
+    KEY_F4,
+    KEY_A,
+    KEY_B,
+    KEY_C,
+    KEY_D,
+    KEY_F,
+    KEY_G,
+    KEY_H,
+    KEY_I,
+    KEY_N,
+    KEY_P,
+    KEY_Q,
+    KEY_T,
+    KEY_ESC,
+}
+
+REMAPS_STATE_PATH = os.path.expanduser("~/.cache/waywall/remaps-state")
 
 # Minecraft bug MC-183776: after the F3+F4 game mode switcher, the next plain
 # F3 press does not toggle the debug screen (it takes two presses). So the mirror
@@ -195,6 +225,38 @@ def emit_key(uinput_fd, code):
         os.write(uinput_fd, ev + syn)
 
 
+class RemapsState:
+    """Reads ~/.cache/waywall/remaps-state with an mtime cache.
+
+    A missing or invalid file keeps the last known value (default on).
+    """
+
+    def __init__(self, path=REMAPS_STATE_PATH):
+        self.path = path
+        self.active = True
+        self._stamp = None
+
+    def get(self):
+        try:
+            st = os.stat(self.path)
+        except OSError:
+            return self.active
+        stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
+        if stamp == self._stamp:
+            return self.active
+        self._stamp = stamp
+        try:
+            with open(self.path, "r") as f:
+                value = f.read(16).strip().lower()
+        except OSError:
+            return self.active
+        if value == "on":
+            self.active = True
+        elif value == "off":
+            self.active = False
+        return self.active
+
+
 class F3State:
     """Tracks F3 key state. Returns True from handle() when KEY_F24 must be sent."""
 
@@ -203,10 +265,12 @@ class F3State:
         self.f3_chord = False
         self.swallow_next_f3 = False
 
-    def handle(self, code, value):
+    def handle(self, code, value, remaps_active=True):
         if value == 2:
             # Autorepeat: key state did not change.
             return False
+
+        chords = CHORD_KEYS if remaps_active else CHORD_KEYS_RAW
 
         if code == KEY_F3:
             if value != 0:
@@ -223,7 +287,7 @@ class F3State:
                 self.f3_down = False
                 self.f3_chord = False
                 return emit
-        elif value != 0 and code in CHORD_KEYS:
+        elif value != 0 and code in chords:
             if value == 1 and self.f3_down:
                 # Combo pressed while F3 is held: Minecraft uses the key as a
                 # debug modifier, so F3 release will not toggle the debug screen.
@@ -265,6 +329,7 @@ def main():
     kb_fds = open_keyboards()
 
     state = F3State()
+    remaps_state = RemapsState()
 
     try:
         while running:
@@ -296,7 +361,14 @@ def main():
                     _, _, ev_type, code, value = struct.unpack_from(EVENT_FORMAT, data, offset)
                     if ev_type != EV_KEY:
                         continue
-                    if state.handle(code, value):
+                    # Check the remaps status file lazily: only around F3 and
+                    # while F3 is held. The mtime check avoids re-reading it on
+                    # every key event.
+                    if code == KEY_F3 or state.f3_down:
+                        remaps_active = remaps_state.get()
+                    else:
+                        remaps_active = remaps_state.active
+                    if state.handle(code, value, remaps_active):
                         emit_key(uinput_fd, KEY_F24)
     finally:
         for fd in list(kb_fds.keys()):
