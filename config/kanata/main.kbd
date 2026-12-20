@@ -9,10 +9,11 @@
   maccel-force-normal (cmd /home/biru/dotfiles-biru/waywall-biruuz/scripts/maccel-force-normal.sh)
   mcsr (multi rsft (layer-while-held mcsr_shift))
   fnl (layer-while-held fn)
+  cap (tap-hold 200 200 caps @fnl)
 )
 
 (defsrc
-  lalt lmet ralt
+  lalt lmet ralt caps
   z x c v f e r
   1 2 3 4 5 q t
   a d g b n
@@ -24,7 +25,7 @@
 )
 
 (deflayer normal
-  lmet lalt _
+  lmet lalt _ _
   _ _ _ _ _ _ _
   _ _ _ _ _ _ _
   _ _ _ _ _
@@ -36,7 +37,7 @@
 )
 
 (deflayer mcsr_app
-  @fnl @mcsr rmet
+  XX @mcsr rmet @cap
   _ _ _ _ _ _ _
   _ _ _ _ _ _ _
   _ _ _ _ _
@@ -48,7 +49,7 @@
 )
 
 (deflayer mcsr_shift
-  _ _ _
+  _ _ _ _
   f3 f5 f6 @maccel-f7 n esc p
   _ _ _ _ _ f8 f9
   _ _ _ f10 @maccel-force-normal
@@ -60,7 +61,7 @@
 )
 
 (deflayer fn
-  _ _ _
+  _ _ _ _
   f3 _ _ f7 n 7 2
   h 8 kp+ 4 5 6 9
   v d _ _ f
@@ -72,7 +73,7 @@
 )
 
 (deflayer ctrl
-  _ _ _
+  _ _ _ _
   _ _ _ _ _ _ _
   _ _ _ _ _ _ _
   _ _ _ _ _
