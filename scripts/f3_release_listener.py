@@ -188,18 +188,35 @@ def _is_f3_keyboard(fd):
     return _has_bit(key_bits, KEY_F3)
 
 
+def _open_keyboard(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    except OSError:
+        return None
+    if _is_f3_keyboard(fd):
+        return fd
+    os.close(fd)
+    return None
+
+
 def open_keyboards():
     fds = {}
     for path in sorted(glob.glob("/dev/input/event*")):
-        try:
-            fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-        except OSError:
-            continue
-        if _is_f3_keyboard(fd):
+        fd = _open_keyboard(path)
+        if fd is not None:
             fds[fd] = path
-        else:
-            os.close(fd)
     return fds
+
+
+def refresh_keyboards(fds):
+    """Open keyboards that appeared after startup (for example a restarted kanata)."""
+    open_paths = set(fds.values())
+    for path in sorted(glob.glob("/dev/input/event*")):
+        if path in open_paths:
+            continue
+        fd = _open_keyboard(path)
+        if fd is not None:
+            fds[fd] = path
 
 
 def create_uinput_device():
@@ -333,14 +350,17 @@ def main():
 
     try:
         while running:
-            if not kb_fds:
-                break
             try:
                 readable, _, _ = select.select(list(kb_fds.keys()), [], [], 1.0)
             except select.error as err:
                 if err.args and err.args[0] == errno.EINTR:
                     continue
                 raise
+
+            # Rescan on idle: kanata can restart and recreate its uinput device.
+            if not readable:
+                refresh_keyboards(kb_fds)
+                continue
 
             for fd in readable:
                 try:
