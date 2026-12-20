@@ -82,9 +82,9 @@ assert(type(config) == "table", "main() harus return config table")
 local expected_keys = {
     "debug_text", "resolution", "bg_col", "toggle_bg_picture", "text_col",
     "pie_chart_1", "pie_chart_2", "pie_chart_3", "ninbot_anchor", "ninbot_opacity",
-    "thin_res", "wide_res", "tall_res", "e_count", "thin_pie", "tall_pie",
-    "thin_percent", "tall_percent", "percentages_match_text", "measuring_window",
-    "stretched_measure", "use_shaders", "thin", "wide", "tall",
+    "thin_res", "wide_res", "tall_res", "eye_zoom_res", "f3_res",
+    "percentages_match_text", "custom",
+    "stretched_measure", "use_shaders", "thin", "wide", "eye_zoom", "tall", "f3",
     "toggle_fullscreen_key", "launch_paceman_key", "toggle_ninbot_key", "toggle_remaps_key",
     "xkb_config", "remaps_text_config", "sens_change", "enable_resize_animations",
     "autostart_ninbot", "autostart_paceman",
@@ -103,7 +103,7 @@ ok(config.input.layout == nil, "config.input.layout nil (xkb disabled)")
 ok(config.input.repeat_rate == 40, "config.input.repeat_rate")
 ok(config.theme ~= nil, "config.theme ada")
 ok(config.theme.background == cfg.bg_col, "config.theme.background")
-ok(config.theme.background_png ~= nil, "config.theme.background_png (toggle_bg_picture=true)")
+ok((config.theme.background_png ~= nil) == cfg.toggle_bg_picture, "config.theme.background_png matches toggle_bg_picture")
 ok(config.theme.ninb_anchor == cfg.ninbot_anchor, "config.theme.ninb_anchor")
 ok(config.theme.ninb_opacity == cfg.ninbot_opacity, "config.theme.ninb_opacity")
 ok(config.window ~= nil, "config.window ada")
@@ -113,9 +113,10 @@ ok(config.experimental ~= nil, "config.experimental ada")
 
 -- 4c. config.actions punya semua keybind
 local expected_actions = {
-    cfg.thin.key, cfg.wide.key, cfg.tall.key,
+    cfg.thin.key, cfg.wide.key, cfg.eye_zoom.key, cfg.tall.key, cfg.f3.key,
     cfg.toggle_fullscreen_key, cfg.launch_paceman_key,
     cfg.toggle_ninbot_key, cfg.toggle_remaps_key, "Shift-I",
+    cfg.reload_mirrors_key or "Ctrl-Shift-R",
 }
 local action_missing = {}
 for _, k in ipairs(expected_actions) do
@@ -145,11 +146,11 @@ config.actions[cfg.wide.key]()
 ok(current_res[1] == 1920 and current_res[2] == 300, "wide -> 1920x300 (got " .. current_res[1] .. "x" .. current_res[2] .. ")")
 ok(sens_rec[#sens_rec] == cfg.sens_change.normal, "wide -> sens normal")
 
--- tall: -> 384x16384 + sens tall
+-- tall: -> cfg.tall_res + sens normal
 current_res = { 0, 0 }
 config.actions[cfg.tall.key]()
-ok(current_res[1] == 384 and current_res[2] == 16384, "tall -> 384x16384 (got " .. current_res[1] .. "x" .. current_res[2] .. ")")
-ok(sens_rec[#sens_rec] == cfg.sens_change.tall, "tall -> sens tall")
+ok(current_res[1] == cfg.tall_res[1] and current_res[2] == cfg.tall_res[2], "tall -> " .. cfg.tall_res[1] .. "x" .. cfg.tall_res[2] .. " (got " .. current_res[1] .. "x" .. current_res[2] .. ")")
+ok(sens_rec[#sens_rec] == cfg.sens_change.normal, "tall -> sens normal")
 
 -- ingame_only thin: resize_helper pakai helpers.ingame_only (stub pass-through)
 ok(#calls > 0, "ada calls tercatat")
@@ -160,8 +161,19 @@ for _, c in ipairs(calls) do
     if c.name == "res_mirror" then mirror_count = mirror_count + 1 end
     if c.name == "res_image" then image_count = image_count + 1 end
 end
--- fixture: e_count(2) + thin_pie(1) + thin_percent(1) + tall_pie(1) + tall_percent(1) + measuring(1) = 7
-ok(mirror_count == 7, "res_mirror count = 7 (got " .. mirror_count .. ")")
+-- Harapan dihitung dari cfg.custom (tiap target resolusi = 1 mirror).
+local function res_target_count(res_cfg)
+    if res_cfg == nil or type(res_cfg) == "string" then return 1 end
+    if type(res_cfg) == "table" and type(res_cfg[1]) == "number" then return 1 end
+    return #res_cfg
+end
+local expected_mirrors = 0
+for _, m in pairs(cfg.custom or {}) do
+    if type(m) == "table" and m.enabled ~= false and m.src and m.dst then
+        expected_mirrors = expected_mirrors + res_target_count(m.res)
+    end
+end
+ok(mirror_count == expected_mirrors, "res_mirror count = " .. expected_mirrors .. " (got " .. mirror_count .. ")")
 ok(image_count == 4, "res_image count = 4 (got " .. image_count .. ")")
 
 -- ==== 7. SYNTAX CHECK SEMUA .lua (T-13.4) ====
