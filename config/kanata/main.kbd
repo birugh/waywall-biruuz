@@ -9,66 +9,76 @@
   maccel-force-normal (cmd /home/biru/dotfiles-biru/waywall-biruuz/scripts/maccel-force-normal.sh)
   mcsr (multi rsft (layer-while-held mcsr_shift))
   fnl (layer-while-held fn)
-  cap (tap-hold 200 200 caps @fnl)
 )
 
 (defsrc
-  lalt lmet ralt rmet caps
+  lalt lmet ralt
   z x c v f e r
   1 2 3 4 5 q t
   a d g b n
-  lctl
-  mwu
-  mwd
+  lctl mwu mwd mmid mbck mfwd
+
+  f3 f5 f6 f7 f8 f9 f10 f1
+  pgup pgdn apos esc kp+ [ ]
+  p h 7 8 6 9 \
 )
 
 (deflayer normal
-  lmet lalt rmet ralt caps
-  z x c v f e r
-  1 2 3 4 5 q t
-  a d g b n
-  lctl
-  mwu
-  mwd
+  lmet lalt _
+  _ _ _ _ _ _ _
+  _ _ _ _ _ _ _
+  _ _ _ _ _
+  _ _ _ _ _ _
+
+  _ _ _ _ _ _ _ _
+  _ _ _ _ _ _ _
+  _ _ _ _ _ _ _
 )
 
 (deflayer mcsr_app
-  lmet @mcsr rmet ralt @cap
-  z x c v f e r
+  @fnl @mcsr rmet
+  _ _ _ _ _ _ _
   _ _ _ _ _ _ _
   _ _ _ _ _
-  @ctrl-layer
-  mwu
-  mwd
+  @ctrl-layer _ _ _ _ _
+
+  _ _ _ _ _ _ _ XX
+  _ _ _ _ _ _ _
+  _ _ _ _ _ _ _
 )
 
 (deflayer mcsr_shift
-  _ _ _ _ _
+  _ _ _
   f3 f5 f6 @maccel-f7 n esc p
   _ _ _ _ _ f8 f9
   _ _ _ f10 @maccel-force-normal
-  _
-  _
-  _
+  _ _ _ _ _ f
+
+  z x c v q t b XX 
+  _ _ _ e _ _ _
+  r _ _ _ _ _ _
 )
 
 (deflayer fn
-  _ _ _ _ _
+  _ _ _
   f3 _ _ f7 n 7 2
   h 8 kp+ 4 5 6 9
-  x c v d _
-  _
-  _
-  _
+  v d _ _ f
+  _ _ _ \ _ _
+
+  z _ _ a _ _ _ f1
+  _ _ _ _ 3 _ _
+  p 1 e r q t mmid
 )
 
 (deflayer ctrl
-  _ _ _ _ _
-  _ _ _ _ _ _
+  _ _ _
+  _ _ _ _ _ _ _
   _ _ _ _ _ _ _
   _ _ _ _ _
-  _
-  lctrl
-  pgup
-  pgdn
+  _ pgup pgdn apos [ ]
+
+  _ _ _ _ _ _ _ XX
+  mwu mwd mmid esc kp+ mbck mfwd
+  _ _ _ _ _ _ _
 )
