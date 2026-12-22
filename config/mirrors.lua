@@ -75,12 +75,17 @@ return {
 		difficulty_value = {
 			enabled = true,
 			res = "f3",
-			src = { x = 336, y = 689, w = 20, h = 34 },
+			src = { x = 336, y = 691, w = 20, h = 30 },
 			dst = { x = 938, y = 868, scale = 2 },
 			depth = 2,
       shader = {
 				type = "text",
-				color = "#ffffff",
+				color = "#ff0000",
+				text_background = {
+					type = "stroke",
+					color = "#ffffff",
+					size = 1,
+				},
 			},
 		},
 
@@ -104,7 +109,7 @@ return {
 		pie_chart_directory = {
 			enabled = true,
 			res = "f3",
-			src = { x = 1590, y = 860, w = 108, h = 70 },
+			src = { x = 1590, y = 860, w = 108, h = 72 },
 			dst = { x = 1000, y = 704, scale = 3 },
 			depth = 2,
 			shader = {
