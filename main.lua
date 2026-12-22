@@ -136,6 +136,16 @@ return function(cfg, remaps)
     end
 
     -- ==== AUTOSTART & EVENTS ====
+    waywall.listen("state", function()
+        local ok, st = pcall(waywall.state)
+        if not ok or type(st) ~= "table" then
+            return
+        end
+        if st.screen ~= "inworld" then
+            deps.resolutions.reset_f3()
+        end
+    end)
+
     waywall.listen("load", function()
         if cfg.debug_text then
             state.debug_text1 = waywall.text(debug_text,

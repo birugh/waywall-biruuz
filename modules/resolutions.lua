@@ -113,6 +113,23 @@ return function(cfg, deps)
         return false
     end
 
+    local reset_f3 = function()
+        if not state.f3_active then
+            return false
+        end
+        state.f3_active = false
+        local active_w, active_h = waywall.active_res()
+        if active_w == cfg.f3_res[1] and active_h == cfg.f3_res[2] then
+            if cfg.enable_resize_animations then
+                os.execute('echo "0x0" > ~/.resetti_state')
+                waywall.sleep(17)
+            end
+            waywall.set_resolution(0, 0)
+            res_disable()
+        end
+        return false
+    end
+
     local resolutions = {
         thin = make_res(cfg.thin_res[1], cfg.thin_res[2], thin_enable, res_disable),
         eye_zoom = make_res(cfg.eye_zoom_res[1], cfg.eye_zoom_res[2], eye_zoom_enable, res_disable),
@@ -153,5 +170,6 @@ return function(cfg, deps)
         resolutions = resolutions,
         chat_mode_helper = chat_mode_helper,
         resize_helper = resize_helper,
+        reset_f3 = reset_f3,
     }
 end
