@@ -39,6 +39,7 @@ return function(cfg, deps)
 
         local compiled_colors = tools.compile_colors(shader_colors)
         local general_vertex = tools.read_file("shaders/general.vert")
+        local color_filter_vert = tools.read_file("shaders/color_filter.vert")
         local color_filter_frag = tools.read_file("shaders/color_filter.frag")
         local text_styled_frag = tools.read_file("shaders/text_styled.frag")
         local color_filter_idx = 0
@@ -104,7 +105,7 @@ return function(cfg, deps)
             )
 
             deps.config.shaders[name] = {
-                vertex = general_vertex,
+                vertex = header .. color_filter_vert,
                 fragment = header .. color_filter_frag,
             }
             return name

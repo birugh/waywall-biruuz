@@ -1,5 +1,5 @@
-
 varying vec2 f_src_pos;
+varying float f_found_y;
 
 uniform sampler2D u_texture;
 uniform highp vec2 u_src_size;
@@ -12,6 +12,9 @@ uniform highp vec2 u_src_size;
 //   bg_darken (float: faktor gelap shadow/stroke saat bg_source_color == 1)
 //   source_color (int: 0 = pakai out_color, 1 = ikuti warna asli teks)
 //   src_x, src_y, src_w, src_h, line_h, threshold (float)
+//
+// f_found_y (y absolut baris target pertama, atau -1.0) dihitung sekali di
+// color_filter.vert, jadi tidak ada scan tekstur per piksel di sini.
 
 bool is_match(vec3 c, vec3 target) {
     return all(lessThan(abs(c - target), vec3(threshold)));
@@ -35,30 +38,13 @@ void main() {
         return;
     }
 
-    // Cari baris pertama (y) di dalam src yang mengandung target_color
-    float found_y = -1.0;
-    for (float dy = 0.0; dy < 256.0; dy += 1.0) {
-        if (dy >= src_h) break;
-        if (found_y >= 0.0) break;
-
-        float sy = (src_y + dy) / u_src_size.y;
-        for (float dx = 0.0; dx < 256.0; dx += 2.0) {
-            if (dx >= src_w) break;
-            vec3 c = texture2D(u_texture, vec2((src_x + dx) / u_src_size.x, sy)).rgb;
-            if (is_match(c, target_color.rgb)) {
-                found_y = dy;
-                break;
-            }
-        }
-    }
-
-    if (found_y < 0.0) {
+    if (f_found_y < 0.0) {
         gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
         return;
     }
 
     // Sample dari baris yang ditemukan (-2px margin atas agar teks & stroke/shadow tidak terpotong)
-    vec2 sample_px = vec2(px.x, src_y + found_y - 2.0 + y_in_src);
+    vec2 sample_px = vec2(px.x, f_found_y - 2.0 + y_in_src);
 
     if (is_target_at(sample_px)) {
         vec3 col = (source_color == 1)
