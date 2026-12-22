@@ -43,10 +43,9 @@ void main() {
     }
     else if (bg_mode == 2) {
         // stroke: outline mengelilingi teks dengan ketebalan bg_size px
-        for (int ox = -4; ox <= 4; ox++) {
-            for (int oy = -4; oy <= 4; oy++) {
+        for (int ox = -bg_size; ox <= bg_size; ox++) {
+            for (int oy = -bg_size; oy <= bg_size; oy++) {
                 if (ox == 0 && oy == 0) continue;
-                if (abs(ox) > bg_size || abs(oy) > bg_size) continue;
                 if (ox * ox + oy * oy > bg_size * bg_size + 1) continue;
                 vec2 p = px + vec2(float(ox), float(oy));
                 if (is_text_at(p)) {
