@@ -87,8 +87,8 @@ return {
 		mob_spawner_value = {
 			enabled = true,
 			res = "f3",
-			src = { x = 1826, y = 858, w = 28, h = 82 },
-			dst = { x = 1638, y = 720, scale = 8 },
+			src = { x = 1828, y = 860, w = 25, h = 31 },
+			dst = { x = 1650, y = 720, scale = 8 },
 			depth = 2,
 			shader = {
 				type = "color_filter",
