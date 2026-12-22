@@ -28,8 +28,15 @@ local function record(name, ...)
 end
 
 local current_res = { 0, 0 }
+local current_state = { screen = "title" }
+local listeners = {}
 local waywall = {
-    listen = function(ev, fn) record("listen", ev, fn) end,
+    listen = function(ev, fn)
+        record("listen", ev, fn)
+        listeners[ev] = listeners[ev] or {}
+        listeners[ev][#listeners[ev] + 1] = fn
+    end,
+    state = function() return current_state end,
     text = function(content, opts)
         record("text", content, opts)
         return { close = function() end }
@@ -151,6 +158,24 @@ current_res = { 0, 0 }
 config.actions[cfg.tall.key]()
 ok(current_res[1] == cfg.tall_res[1] and current_res[2] == cfg.tall_res[2], "tall -> " .. cfg.tall_res[1] .. "x" .. cfg.tall_res[2] .. " (got " .. current_res[1] .. "x" .. current_res[2] .. ")")
 ok(sens_rec[#sens_rec] == cfg.sens_change.normal, "tall -> sens normal")
+
+-- reset f3 saat keluar world: event state non-inworld mereset f3_active + resolusi
+current_res = { 0, 0 }
+config.actions[cfg.f3.key]()
+ok(current_res[1] == cfg.f3_res[1] and current_res[2] == cfg.f3_res[2], "f3 toggle on -> f3_res")
+local function fire_state()
+    for _, fn in ipairs(listeners.state or {}) do fn() end
+end
+current_state = { screen = "title" }
+fire_state()
+ok(current_res[1] == 0 and current_res[2] == 0, "state title -> reset 0x0 (got " .. current_res[1] .. "x" .. current_res[2] .. ")")
+config.actions[cfg.f3.key]()
+ok(current_res[1] == cfg.f3_res[1] and current_res[2] == cfg.f3_res[2], "f3 after reset -> f3_res (bukan toggle mati)")
+current_state = { screen = "inworld", inworld = "unpaused" }
+fire_state()
+ok(current_res[1] == cfg.f3_res[1] and current_res[2] == cfg.f3_res[2], "state inworld -> tidak reset resolusi")
+config.actions[cfg.f3.key]()
+ok(current_res[1] == 0 and current_res[2] == 0, "f3_active masih true setelah event inworld (toggle -> 0x0)")
 
 -- ingame_only thin: resize_helper pakai helpers.ingame_only (stub pass-through)
 ok(#calls > 0, "ada calls tercatat")
