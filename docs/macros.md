@@ -1,12 +1,12 @@
 # MACROS
 
-Dokumen ini dibuat otomatis dari `config/macros.lua` oleh `scripts/gen-docs.lua`. Edit sumbernya, bukan file ini.
+This file is generated from `config/macros.lua` by `scripts/gen-docs.lua`. Edit the source file; this file is overwritten on each run.
 
 ## resolution changes
 
-Macro ganti resolusi layar: thin, wide, dan tall.
+Resolution macros: thin, wide, and tall.
 
-| Aksi | Tombol |
+| Action | Key |
 | --- | --- |
 | `thin` | `Shift-F5` |
 | `wide` | `Shift-F6` |
@@ -16,18 +16,18 @@ Macro ganti resolusi layar: thin, wide, dan tall.
 
 ## startup actions
 
-Aksi yang jalan saat startup: toggle fullscreen dan buka Paceman.
+Actions that run at startup: toggle fullscreen and launch Paceman.
 
-| Aksi | Tombol |
+| Action | Key |
 | --- | --- |
 | `toggle_fullscreen_key` | `Shift-O` |
 | `launch_paceman_key` | `Shift-F1` |
 
 ## during game actions
 
-Aksi saat main: toggle Ninjabrain Bot dan toggle remaps.
+Actions during a run: toggle Ninjabrain Bot and toggle remaps.
 
-| Aksi | Tombol |
+| Action | Key |
 | --- | --- |
 | `toggle_ninbot_key` | `Shift-F8` |
 | `toggle_remaps_key` | `Shift-F9` |

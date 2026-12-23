@@ -1,127 +1,127 @@
 # Remaps
 
-Dokumen ini dibuat otomatis dari `remaps.lua` oleh `scripts/gen-docs.lua`. Edit sumbernya, bukan file ini.
+This file is generated from `remaps.lua` by `scripts/gen-docs.lua`. Edit the source file; this file is overwritten on each run.
 
 ## crafts: ow, wo, got
 
-Menukar A dan O untuk craft ow, wo, dan got.
+Swaps A and O for crafting ow, wo, and got.
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `A` | `O` |
 | `O` | `L` |
 
 ## move to root in piechart
 
-Tombol grave dan 0 saling bertukar untuk pindah ke root di piechart.
+Swaps grave and 0 to jump to the root in the pie chart.
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `grave` | `0` |
 | `0` | `grave` |
 
 ## remove word
 
-Tombol 2 dan backspace saling bertukar untuk menghapus satu kata.
+Swaps 2 and backspace to delete one word.
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `2` | `8` |
 | `8` | `2` |
 
 ## craft: ket
 
-Menukar Z dan K untuk craft ket.
+Swaps Z and K for crafting ket.
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `Z` | `K` |
 | `K` | `Z` |
 
 ## craft: rm
 
-Tombol 3 jadi M untuk craft rm.
+Maps 3 to M for crafting rm.
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `3` | `KPPLUS` |
 | `KPPLUS` | `3` |
 
 ## craft: -
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `X` | `A` |
 | `G` | `X` |
 
 ## craft: tn
 
-Tombol 5 jadi N untuk craft tn.
+Maps 5 to N for crafting tn.
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `F` | `N` |
 | `N` | `F` |
 
 ## craft: sh
 
-Tombol 1 jadi H untuk craft sh.
+Maps 1 to H for crafting sh.
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `1` | `H` |
 | `H` | `1` |
 
 ## crafts: ie, wi
 
-Menukar I dan Q untuk craft ie dan wi.
+Swaps I and Q for crafting ie and wi.
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `I` | `Q` |
 | `Q` | `I` |
 
 ## crafts: be, bre, br, bo, sb
 
-Menukar D dan B untuk craft be, bre, br, bo, dan sb.
+Swaps D and B for crafting be, bre, br, bo, and sb.
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `D` | `B` |
 | `B` | `P` |
 
 ## crafts: el, fl
 
-Menukar L dan V untuk craft el dan fl.
+Swaps L and V for crafting el and fl.
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `L` | `V` |
 | `V` | `G` |
 
 ## crafts: pp, esp
 
-Menukar P dan C untuk craft pp dan esp.
+Swaps P and C for crafting pp and esp.
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `P` | `C` |
 | `C` | `D` |
 
 ## to easily open piechart, also without crouching
 
-RIGHTSHIFT dan MOUSE4 saling bertukar supaya piechart mudah dibuka, juga tanpa crouch.
+Swaps RIGHTSHIFT and MOUSE4 so the pie chart is easy to open, even without crouching.
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `MOUSE4` | `BACKSPACE` |
 | `BACKSPACE` | `MOUSE4` |
 
 ## to select words from end to the beginning
 
-MOUSE5 dan HOME saling bertukar untuk memilih kata dari akhir ke awal.
+Swaps MOUSE5 and HOME to select words from the end to the beginning.
 
-| Tombol | Jadi |
+| Key | Becomes |
 | --- | --- |
 | `MOUSE5` | `HOME` |
 | `HOME` | `MOUSE5` |
