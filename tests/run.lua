@@ -90,7 +90,7 @@ local expected_keys = {
     "debug_text", "resolution", "bg_col", "toggle_bg_picture", "text_col",
     "pie_chart_1", "pie_chart_2", "pie_chart_3", "ninbot_anchor", "ninbot_opacity",
     "thin_res", "wide_res", "tall_res", "eye_zoom_res", "f3_res",
-    "percentages_match_text", "custom",
+    "custom",
     "stretched_measure", "use_shaders", "thin", "wide", "eye_zoom", "tall", "f3",
     "toggle_fullscreen_key", "launch_paceman_key", "toggle_ninbot_key", "toggle_remaps_key",
     "xkb_config", "remaps_text_config", "sens_change", "enable_resize_animations",

@@ -1,6 +1,5 @@
 -- ==== MIRRORS ====
 return {
-	percentages_match_text = false,
 	stretched_measure = false,
 	use_shaders = true,
 
