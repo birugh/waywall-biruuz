@@ -104,16 +104,23 @@ return function(cfg, remaps)
 
     -- ==== MODULES ====
     deps.tools = require("modules.tools")(cfg, deps)
+    deps.shaders = require("modules.shaders")(cfg, deps)
     deps.mirrors = require("modules.mirrors")(cfg, deps)
+    deps.overlays = require("modules.overlays")(cfg, deps)
     deps.resolutions = require("modules.resolutions")(cfg, deps)
 
     deps.reload_mirrors = function()
+        if deps.overlays and type(deps.overlays.cleanup) == "function" then
+            deps.overlays.cleanup()
+        end
         if deps.mirrors and type(deps.mirrors.cleanup) == "function" then
             deps.mirrors.cleanup()
         end
 
         package.loaded["config.mirrors"] = nil
+        package.loaded["modules.shaders"] = nil
         package.loaded["modules.mirrors"] = nil
+        package.loaded["modules.overlays"] = nil
 
         local ok_cfg, new_mirrors_cfg = pcall(require, "config.mirrors")
         if ok_cfg and type(new_mirrors_cfg) == "table" then
@@ -122,9 +129,19 @@ return function(cfg, remaps)
             end
         end
 
+        local ok_shaders, shaders_fn = pcall(require, "modules.shaders")
+        if ok_shaders and type(shaders_fn) == "function" then
+            deps.shaders = shaders_fn(cfg, deps)
+        end
+
         local ok_mod, mod_fn = pcall(require, "modules.mirrors")
         if ok_mod and type(mod_fn) == "function" then
             deps.mirrors = mod_fn(cfg, deps)
+        end
+
+        local ok_overlays, overlays_fn = pcall(require, "modules.overlays")
+        if ok_overlays and type(overlays_fn) == "function" then
+            deps.overlays = overlays_fn(cfg, deps)
         end
     end
 
