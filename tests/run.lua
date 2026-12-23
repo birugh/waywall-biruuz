@@ -5,11 +5,6 @@
 
 local root = (arg and arg[0] and arg[0]:match("^(.*)[/\\][^/\\]+$") and (arg[0]:match("^(.*)[/\\][^/\\]+$") .. "/../")) or (os.getenv("HOME") .. "/.config/waywall/")
 
-local function die(msg)
-    print("FAIL: " .. msg)
-    os.exit(1)
-end
-
 local passed, failed = 0, 0
 local function ok(cond, msg)
     if cond then
@@ -61,8 +56,14 @@ local waywall = {
 }
 package.loaded.waywall = waywall
 package.loaded["waywall.helpers"] = {
-    res_mirror = function(opts, w, h) record("res_mirror", opts, w, h) end,
-    res_image = function(path, opts, w, h) record("res_image", path, opts, w, h) end,
+    res_mirror = function(opts, w, h)
+        record("res_mirror", opts, w, h)
+        return function() record("cancel_mirror") end
+    end,
+    res_image = function(path, opts, w, h)
+        record("res_image", path, opts, w, h)
+        return function() record("cancel_image") end
+    end,
     ingame_only = function(f) record("ingame_only", f); return f end,
     toggle_floating = function() record("toggle_floating") end,
 }
@@ -132,8 +133,6 @@ end
 ok(#action_missing == 0, "action hilang: " .. table.concat(action_missing, ", "))
 
 -- ==== 5. RESOLUSI (T-13.2) ====
-local sens_calls = {}
-local old_set_sens = waywall.set_sensitivity
 local sens_rec = {}
 waywall.set_sensitivity = function(v) sens_rec[#sens_rec + 1] = v end
 waywall.set_raw_sensitivity = function(v) sens_rec[#sens_rec + 1] = v end
@@ -201,6 +200,128 @@ end
 ok(mirror_count == expected_mirrors, "res_mirror count = " .. expected_mirrors .. " (got " .. mirror_count .. ")")
 ok(image_count == 4, "res_image count = 4 (got " .. image_count .. ")")
 
+-- ==== 6b. LIVE RELOAD (T-17) ====
+local function canonical_shader(text)
+    if type(text) ~= "string" then return text end
+    local lines = {}
+    local consts = {}
+    for line in (text .. "\n"):gmatch("(.-)\n") do
+        if line:match("^const vec4 ") then
+            consts[#consts + 1] = line
+        else
+            lines[#lines + 1] = line
+        end
+    end
+    if #consts == 0 then return text end
+    table.sort(consts)
+    local out = {}
+    local inserted = false
+    for _, line in ipairs(lines) do
+        out[#out + 1] = line
+        if not inserted and line == "precision highp float;" then
+            out[#out + 1] = ""
+            for _, c in ipairs(consts) do
+                out[#out + 1] = c
+                out[#out + 1] = ""
+            end
+            inserted = true
+        end
+    end
+    if not inserted then
+        for _, c in ipairs(consts) do
+            out[#out + 1] = c
+        end
+    end
+    return table.concat(out, "\n")
+end
+local function snapshot_shaders(sh)
+    local out = {}
+    for name, def in pairs(sh or {}) do
+        out[name] = {
+            vertex = canonical_shader(def.vertex),
+            fragment = canonical_shader(def.fragment),
+        }
+    end
+    return out
+end
+local function deep_equal(a, b)
+    if type(a) ~= type(b) then return false end
+    if type(a) ~= "table" then return a == b end
+    for k, v in pairs(a) do
+        if not deep_equal(v, b[k]) then return false end
+    end
+    for k in pairs(b) do
+        if a[k] == nil then return false end
+    end
+    return true
+end
+local function mirror_image_calls(from)
+    local out = {}
+    for i = from, #calls do
+        local c = calls[i]
+        if c.name == "res_mirror" or c.name == "res_image" then
+            out[#out + 1] = c
+        end
+    end
+    return out
+end
+local shaders_before = snapshot_shaders(config.shaders)
+ok(shaders_before.color_filter_1 ~= nil, "color_filter_1 ada sebelum reload")
+ok(shaders_before.text_styled_1 ~= nil, "text_styled_1 ada sebelum reload")
+local calls_before = mirror_image_calls(1)
+local reload_key = cfg.reload_mirrors_key or "Ctrl-Shift-R"
+local reload_action = config.actions[reload_key]
+ok(type(reload_action) == "function", "reload action ada")
+local reload_start = #calls + 1
+if type(reload_action) == "function" then reload_action() end
+local cancel_mirror_after, cancel_image_after = 0, 0
+for i = reload_start, #calls do
+    local c = calls[i]
+    if c.name == "cancel_mirror" then cancel_mirror_after = cancel_mirror_after + 1 end
+    if c.name == "cancel_image" then cancel_image_after = cancel_image_after + 1 end
+end
+ok(cancel_mirror_after == expected_mirrors, "reload menjalankan cancel mirror (" .. cancel_mirror_after .. ")")
+ok(cancel_image_after == 4, "reload menjalankan cancel image (" .. cancel_image_after .. ")")
+local shaders_after = snapshot_shaders(config.shaders)
+local shader_diff = "none"
+if not deep_equal(shaders_before, shaders_after) then
+    local names = {}
+    for name in pairs(shaders_before) do names[#names + 1] = name end
+    for name in pairs(shaders_after) do
+        if not shaders_before[name] then names[#names + 1] = name end
+    end
+    table.sort(names)
+    for _, name in ipairs(names) do
+        local a, b = shaders_before[name], shaders_after[name]
+        if not a then
+            shader_diff = "extra " .. name
+            break
+        elseif not b then
+            shader_diff = "missing " .. name
+            break
+        elseif a.vertex ~= b.vertex then
+            shader_diff = name .. ".vertex"
+            break
+        elseif a.fragment ~= b.fragment then
+            shader_diff = name .. ".fragment"
+            break
+        end
+    end
+end
+ok(shader_diff == "none", "definisi dan nama shader sama setelah reload (" .. shader_diff .. ")")
+local calls_after = mirror_image_calls(reload_start)
+ok(#calls_after == #calls_before, "jumlah panggilan mirror/image sama setelah reload (" .. #calls_after .. " vs " .. #calls_before .. ")")
+local same_calls = #calls_after == #calls_before
+if same_calls then
+    for i = 1, #calls_before do
+        if calls_before[i].name ~= calls_after[i].name or not deep_equal(calls_before[i].args, calls_after[i].args) then
+            same_calls = false
+            break
+        end
+    end
+end
+ok(same_calls, "panggilan mirror/image sama setelah reload")
+
 -- ==== 7. SYNTAX CHECK SEMUA .lua (T-13.4) ====
 local function syntax_ok(rel)
     local p = io.popen("luajit -bl " .. root .. rel .. " 2>&1")
@@ -211,7 +332,9 @@ end
 local lua_files = {
     "init.lua", "main.lua", "remaps.lua", "extras.lua",
     "config/looks.lua", "config/mirrors.lua", "config/macros.lua", "config/keyboard.lua", "config/misc.lua",
-    "modules/tools.lua", "modules/mirrors.lua", "modules/resolutions.lua", "modules/actions.lua",
+    "modules/tools.lua", "modules/config_schema.lua", "modules/shaders.lua", "modules/mirrors.lua",
+    "modules/overlays.lua", "modules/resolutions.lua", "modules/actions.lua",
+    "scripts/lint-config.lua", "scripts/gen-docs.lua",
 }
 for _, rel in ipairs(lua_files) do
     local okcode, out = syntax_ok(rel)
@@ -234,7 +357,31 @@ local after1 = io.open(root .. "docs/remaps.md", "r"):read("*a")
 local after2 = io.open(root .. "docs/macros.md", "r"):read("*a")
 ok(after1 == before1 and after2 == before2, "gen-docs idempoten")
 
--- ==== 9. SUMMARY ====
+-- ==== 9. SCHEMA vs CONFIG (T-03) ====
+local schema = require("modules.config_schema")
+local schema_missing, schema_extra = {}, {}
+local config_keys = {}
+for _, part in ipairs({
+    require("config.looks"),
+    require("config.mirrors"),
+    require("config.macros"),
+    require("config.keyboard"),
+    require("config.misc"),
+}) do
+    for k in pairs(part) do config_keys[k] = true end
+end
+for k in pairs(config_keys) do
+    if schema.keys[k] == nil then schema_missing[#schema_missing + 1] = k end
+end
+for k in pairs(schema.keys) do
+    if not config_keys[k] then schema_extra[#schema_extra + 1] = k end
+end
+table.sort(schema_missing)
+table.sort(schema_extra)
+ok(#schema_missing == 0, "key config tidak ada di schema: " .. table.concat(schema_missing, ", "))
+ok(#schema_extra == 0, "key schema tidak ada di config: " .. table.concat(schema_extra, ", "))
+
+-- ==== 10. SUMMARY ====
 print("")
 print("RESULT: " .. passed .. " passed, " .. failed .. " failed")
 if failed > 0 then
